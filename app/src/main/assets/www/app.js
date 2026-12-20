@@ -414,7 +414,7 @@ function rebusLoad(){
     const items = D.rebus.filter(r=>r[0].every(p=>p[0]!=='@' || imgs[p.slice(1).split('=')[0]]));
     if(items.length<3) throw new Error('few');
     Object.values(imgs).forEach(v=>{ const im=new Image(); im.src=v.src; });
-    replace(()=>rebusIntro({pool:shuffle(items), imgs}));
+    replace(()=>rebusIntro({all:items, imgs}));
   }).catch(()=>{
     view(`<div class="big-emoji">📶</div><h2>ما قدرنا نجيب الصور</h2>
       <div class="note">هذي اللعبة تحتاج إنترنت. تأكد إن الجوال متصل وجرّب مرة ثانية.</div>
@@ -423,26 +423,27 @@ function rebusLoad(){
   });
 }
 function rebusIntro(g){
-  view(`<div class="big-emoji">🧩</div><h2>تحدي الصور</h2>
-    <div class="note">تطلع صورتين، أو صورة مع حروف. ركّبوا الأسماء مع بعض وطلّعوا الكلمة.<br>
-      مثال: صورة <b>دب</b> + حرف <b>ي</b> = <b>دبي</b><br>أو صورتين: <b>كرة</b> + <b>قدم</b> = <b>كرة القدم</b><br>
-      أول فريق يجاوب صح ياخذ 200 نقطة، ولو استخدمتوا التلميح تصير 100.
-      <br><small>الصور من ويكيبيديا (ويكيميديا كومنز) بتراخيص حرة.</small></div>
-    <div class="row"><button class="btn big" data-a="go">يلا نبدأ ▶</button></div>`);
-  on('[data-a=go]',()=>replace(()=>rebusRound(g)));
+  view(`<h2>🧩 تحدي الصور</h2>
+    <div class="note">ركّبوا أسماء الصور مع الحروف وطلّعوا الكلمة: صورة <b>دب</b> + <b>ي</b> = <b>دبي</b> — <b>كرة</b> + <b>قدم</b> = <b>كرة القدم</b><br>
+      🔥 في <b>الصعب</b> ممكن يكون اسم الصورة <b>بالإنجليزي</b>: صورة شمس (Sun = صن) + <b>دوق</b> = <b>صندوق</b><br>
+      الصح = 200 نقطة (الإنجليزي 300)، والتلميح ينزلها للنص.<br><small>الصور من ويكيبيديا (ويكيميديا كومنز).</small></div>
+    <div class="row"><button class="btn big green" data-lv="easy">😊 عادي (أسماء عربية)</button><button class="btn big red" data-lv="hard">🔥 صعب (عربي وإنجليزي)</button></div>`);
+  on('[data-lv]',el=>{ const hard = el.dataset.lv==='hard';
+    const pool = shuffle(g.all.filter(r=>hard || !r[0].some(p=>p[0]==='@' && p.split('=').length>2)));
+    replace(()=>rebusRound({pool, imgs:g.imgs, all:g.all, hard})); });
 }
 function rebusRound(g){
   if(!g.pool.length){
     view(`<div class="big-emoji">🏁</div><h2>خلصت الألغاز!</h2>
       <div class="row"><button class="btn big" data-a="again">من جديد 🔁</button><button class="btn ghost" data-a="home">الرئيسية</button></div>`);
-    on('[data-a=again]',()=>replace(()=>rebusIntro({pool:shuffle(D.rebus.filter(r=>r[0].every(p=>p[0]!=='@'||g.imgs[p.slice(1).split('=')[0]]))), imgs:g.imgs})));
+    on('[data-a=again]',()=>replace(()=>rebusIntro({all:g.all, imgs:g.imgs})));
     on('[data-a=home]',home); return;
   }
-  const [parts, answer] = g.pool.pop(); let hinted=false;
+  const [parts, answer] = g.pool.pop(); let hinted=false, isEn=false;
   const files=[];
   const html = parts.map(p=>{
-    if(p[0]==='@'){ const [t,name]=p.slice(1).split('='); const im=g.imgs[t]; files.push(im.file);
-      return `<div class="rb-img"><img src="${esc(im.src)}"><div class="rb-name">${esc(name)}</div></div>`; }
+    if(p[0]==='@'){ const [t,name,en]=p.slice(1).split('='); const im=g.imgs[t]; files.push(im.file); if(en) isEn=true;
+      return `<div class="rb-img"><img src="${esc(im.src)}"><div class="rb-name">${en?`<span class="en">${esc(en)}</span> = `:''}${esc(name)}</div></div>`; }
     return `<div class="rb-txt">${esc(p)}</div>`;
   }).join('<div class="rb-plus">+</div>');
   view(`<div class="rebus">${html}<div class="rb-plus">=</div><div class="rb-txt">؟</div></div>
@@ -455,7 +456,7 @@ function rebusRound(g){
     document.querySelectorAll('.rb-name').forEach(n=>n.style.visibility='visible');
     const last=document.querySelectorAll('.rb-txt'); last[last.length-1].textContent=answer; last[last.length-1].classList.add('rb-ans');
     document.getElementById('tm').style.display='none';
-    const p = hinted?100:200;
+    const base = isEn?300:200; const p = hinted?base/2:base;
     document.getElementById('ctl').innerHTML = awardRow([p]);
     on('[data-w]',el=>{ const w=+el.dataset.w, pp=+el.dataset.p; if(w>=0){addScore(w,pp); good();} replace(()=>rebusRound(g)); });
   });
