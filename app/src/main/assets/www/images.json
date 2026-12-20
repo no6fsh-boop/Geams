@@ -398,5 +398,13 @@
  "Fan (machine)": {
   "src": "img/fan_machine.jpg",
   "file": "Hatari_18_inch_fan.jpg"
+ },
+ "Single-family detached home": {
+  "src": "img/single_family_detached_home.jpg",
+  "file": "Nordisches_Einfamilienhaus.jpg"
+ },
+ "Wind wave": {
+  "src": "img/wind_wave.jpg",
+  "file": "Porto_Covo_Outubro_2014-3.jpg"
  }
 }
