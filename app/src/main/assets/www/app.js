@@ -64,7 +64,7 @@ function homeScreen(){
   view(`
     <h1>جمعتنا 🎉</h1>
     <div class="sub">ألعاب جماعية للأهل والربع — فريقين على شاشة وحدة</div>
-    <div class="grid g4">
+    <div class="grid g5">
       <button class="gamecard c1" data-g="quiz"><div class="ic">❓</div><b>سؤال وجواب</b><span>اختاروا 6 فئات، 36 سؤال</span></button>
       <button class="gamecard c2" data-g="out"><div class="ic">🕵️</div><b>برا السالفة</b><span>مين اللي ما يدري؟</span></button>
       <button class="gamecard c3" data-g="act"><div class="ic">🎭</div><b>تمثيل وتحديات</b><span>بدون كلام وحركة</span></button>
@@ -72,6 +72,9 @@ function homeScreen(){
       <button class="gamecard c5" data-g="zoom"><div class="ic">🔍</div><b>زووم</b><span>صورة مقرّبة تبعد شوي شوي</span></button>
       <button class="gamecard c6" data-g="place"><div class="ic">📍</div><b>وين هذا المكان؟</b><span>معالم من السعودية والعالم</span></button>
       <button class="gamecard c7" data-g="rebus"><div class="ic">🧩</div><b>تحدي الصور</b><span>ركّبوا الكلمة من الصور والحروف</span></button>
+      <button class="gamecard c8" data-g="links"><div class="ic">🔗</div><b>وش الرابط؟</b><span>4 كلمات، وش يجمعها؟</span></button>
+      <button class="gamecard c9" data-g="prov"><div class="ic">📜</div><b>كمّل المثل</b><span>أمثال وأبيات شعر</span></button>
+      <button class="gamecard c10" data-g="letters"><div class="ic">📝</div><b>لعبة الحروف</b><span>سؤال ومعه أول حرف من الجواب</span></button>
     </div>
     <div class="row">
       <button class="btn ghost" data-a="names">✏️ أسماء الفرق</button>
@@ -84,6 +87,9 @@ function homeScreen(){
   on('[data-g=zoom]',()=>go(()=>picLoad('zoom')));
   on('[data-g=place]',()=>go(()=>picLoad('places')));
   on('[data-g=rebus]',()=>go(rebusLoad));
+  on('[data-g=links]',()=>go(()=>cardIntro(CARDS.links)));
+  on('[data-g=prov]',()=>go(()=>cardIntro(CARDS.prov)));
+  on('[data-g=letters]',()=>go(()=>cardIntro(CARDS.letters)));
   on('[data-a=names]',()=>go(namesScreen));
   on('[data-a=reset]',()=>{ if(confirm('تبي تصفّر نقاط الفريقين؟')){ S.teams.forEach(t=>t.score=0); save(); homeScreen(); } });
 }
@@ -447,6 +453,52 @@ function rebusRound(g){
     const p = hinted?100:200;
     document.getElementById('ctl').innerHTML = awardRow([p]);
     on('[data-w]',el=>{ const w=+el.dataset.w, pp=+el.dataset.p; if(w>=0){addScore(w,pp); good();} replace(()=>rebusRound(g)); });
+  });
+}
+
+// ---------- ألعاب البطاقات (وش الرابط / كمّل المثل / الحروف) ----------
+const CARDS = {
+  links: { title:'وش الرابط؟', icon:'🔗', sec:40, pts:[100,200], items:()=>D.links,
+    how:'تطلع 4 كلمات، وأول فريق يعرف وش اللي يجمعها ياخذ النقاط.<br>تقدرون تكشفون الكلمات وحدة وحدة: لو عرفتوها من أول كلمتين = 200، بعدها = 100.',
+    front: it=>`<div class="links" id="lk">${it[0].map((w,i)=>`<div class="lk ${i<2?'on':''}">${i<2?esc(w):'؟'}</div>`).join('')}</div>
+      <div class="row" id="more"><button class="btn blue" data-a="more">اكشف كلمة ثانية ➕</button></div>`,
+    setup: (it,st)=>{ let shown=2; st.pts=200;
+      on('[data-a=more]',el=>{ if(shown>=4) return; const c=document.querySelectorAll('.lk')[shown]; c.textContent=it[0][shown]; c.classList.add('on'); shown++; st.pts=100; if(shown>=4){ el.disabled=true; el.style.opacity=.4; } }); },
+    reveal: it=>`🔗 ${esc(it[1])}`, revealAll: it=>{ document.querySelectorAll('.lk').forEach((c,i)=>{c.textContent=it[0][i]; c.classList.add('on');}); const m=document.getElementById('more'); if(m) m.remove(); } },
+  prov: { title:'كمّل المثل', icon:'📜', sec:20, pts:[100], items:()=>D.proverbs,
+    how:'يطلع أول المثل أو أول بيت الشعر، وأول فريق يكمّله صح ياخذ 100 نقطة (وبيت الشعر 200).',
+    front: it=>`<div class="qmeta">${esc(it[2])}</div><div class="qtext" style="font-size:8vmin">${esc(it[0])} …</div>`,
+    setup: (it,st)=>{ st.pts = it[2]==='مثل'?100:200; },
+    reveal: it=>`${esc(it[0])} <span style="color:var(--gold)">${esc(it[1])}</span>` },
+  letters: { title:'لعبة الحروف', icon:'📝', sec:15, pts:[100], items:()=>D.letters,
+    how:'يطلع سؤال ومعه الحرف اللي يبدأ فيه الجواب (بدون «ال»). أسرع فريق يجاوب صح ياخذ 100 نقطة.',
+    front: it=>`<div class="bigletter">${esc(it[0])}</div><div class="qtext">${esc(it[1])}</div>`,
+    setup: (it,st)=>{ st.pts=100; },
+    reveal: it=>`✅ ${esc(it[2])}` }
+};
+function cardIntro(cfg){
+  view(`<div class="big-emoji">${cfg.icon}</div><h2>${cfg.title}</h2><div class="note">${cfg.how}</div>
+    <div class="row"><button class="btn big" data-a="go">يلا نبدأ ▶</button></div>`);
+  on('[data-a=go]',()=>replace(()=>cardRound(cfg, shuffle(cfg.items()))));
+}
+function cardRound(cfg, pool){
+  if(!pool.length){
+    view(`<div class="big-emoji">🏁</div><h2>خلصت البطاقات!</h2>
+      <div class="row"><button class="btn big" data-a="again">من جديد 🔁</button><button class="btn ghost" data-a="home">الرئيسية</button></div>`);
+    on('[data-a=again]',()=>replace(()=>cardRound(cfg, shuffle(cfg.items())))); on('[data-a=home]',home); return;
+  }
+  const it = pool.pop(); const st={pts:cfg.pts[0]};
+  view(`<div class="qbox"><div class="qmeta">${cfg.icon} ${cfg.title} — باقي ${pool.length}</div>
+      ${cfg.front(it)}
+      <div class="timer" id="tm" style="font-size:7vmin"></div>
+      <div id="ctl"><div class="row"><button class="btn big" data-a="show">👀 اكشف الجواب</button></div></div>
+    </div>`);
+  cfg.setup && cfg.setup(it, st);
+  startTimer(cfg.sec, document.getElementById('tm'));
+  on('[data-a=show]',()=>{ stopTimer(); cfg.revealAll && cfg.revealAll(it);
+    document.getElementById('tm').style.display='none';
+    document.getElementById('ctl').innerHTML = `<div class="ans">${cfg.reveal(it)}</div>${awardRow([st.pts])}`;
+    on('[data-w]',el=>{ const w=+el.dataset.w, p=+el.dataset.p; if(w>=0){addScore(w,p); good();} replace(()=>cardRound(cfg,pool)); });
   });
 }
 
