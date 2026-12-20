@@ -315,7 +315,7 @@ async function wikiImages(titles){
   const out = {};
   for(let i=0;i<titles.length;i+=45){
     const chunk = titles.slice(i,i+45);
-    const url = 'https://en.wikipedia.org/w/api.php?action=query&format=json&formatversion=2&origin=*&redirects=1&prop=pageimages&piprop=thumbnail%7Cname&pithumbsize=1024&titles='+encodeURIComponent(chunk.join('|'));
+    const url = 'https://en.wikipedia.org/w/api.php?action=query&format=json&formatversion=2&origin=*&redirects=1&prop=pageimages&piprop=thumbnail%7Cname&pithumbsize=960&titles='+encodeURIComponent(chunk.join('|'));
     const r = await fetch(url); const j = await r.json();
     const map = {}; chunk.forEach(t=>map[t]=t);
     (j.query.normalized||[]).forEach(n=>{ for(const k in map) if(map[k]===n.from) map[k]=n.to; });
