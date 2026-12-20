@@ -64,11 +64,13 @@ function homeScreen(){
   view(`
     <h1>جمعتنا 🎉</h1>
     <div class="sub">ألعاب جماعية للأهل والربع — فريقين على شاشة وحدة</div>
-    <div class="grid g4">
+    <div class="grid g3">
       <button class="gamecard c1" data-g="quiz"><div class="ic">❓</div><b>سؤال وجواب</b><span>اختاروا 6 فئات، 36 سؤال</span></button>
       <button class="gamecard c2" data-g="out"><div class="ic">🕵️</div><b>برا السالفة</b><span>مين اللي ما يدري؟</span></button>
       <button class="gamecard c3" data-g="act"><div class="ic">🎭</div><b>تمثيل وتحديات</b><span>بدون كلام وحركة</span></button>
       <button class="gamecard c4" data-g="tab"><div class="ic">🚫</div><b>ممنوع تقول</b><span>اشرح بدون الكلمات الممنوعة</span></button>
+      <button class="gamecard c5" data-g="zoom"><div class="ic">🔍</div><b>زووم</b><span>صورة مقرّبة تبعد شوي شوي</span></button>
+      <button class="gamecard c6" data-g="place"><div class="ic">📍</div><b>وين هذا المكان؟</b><span>معالم من السعودية والعالم</span></button>
     </div>
     <div class="row">
       <button class="btn ghost" data-a="names">✏️ أسماء الفرق</button>
@@ -78,6 +80,8 @@ function homeScreen(){
   on('[data-g=out]',()=>go(outSetup));
   on('[data-g=act]',()=>go(actMenu));
   on('[data-g=tab]',()=>go(()=>turnIntro('taboo')));
+  on('[data-g=zoom]',()=>go(()=>picLoad('zoom')));
+  on('[data-g=place]',()=>go(()=>picLoad('places')));
   on('[data-a=names]',()=>go(namesScreen));
   on('[data-a=reset]',()=>{ if(confirm('تبي تصفّر نقاط الفريقين؟')){ S.teams.forEach(t=>t.score=0); save(); homeScreen(); } });
 }
@@ -291,6 +295,101 @@ function chal(t){
   on('[data-a=st]',el=>{ el.disabled=true; el.style.opacity=.4; startTimer(sec, document.getElementById('tm')); });
   on('[data-a=win]',()=>{ good(); addScore(t,pts*100); replace(()=>chal(1-t)); });
   on('[data-a=lose]',()=>{ bad(); replace(()=>chal(1-t)); });
+}
+
+// ---------- ألعاب الصور (ويكيبيديا) ----------
+const picCache = {};
+async function wikiImages(titles){
+  const out = {};
+  for(let i=0;i<titles.length;i+=45){
+    const chunk = titles.slice(i,i+45);
+    const url = 'https://en.wikipedia.org/w/api.php?action=query&format=json&formatversion=2&origin=*&redirects=1&prop=pageimages&piprop=thumbnail%7Cname&pithumbsize=1024&titles='+encodeURIComponent(chunk.join('|'));
+    const r = await fetch(url); const j = await r.json();
+    const map = {}; chunk.forEach(t=>map[t]=t);
+    (j.query.normalized||[]).forEach(n=>{ for(const k in map) if(map[k]===n.from) map[k]=n.to; });
+    (j.query.redirects||[]).forEach(n=>{ for(const k in map) if(map[k]===n.from) map[k]=n.to; });
+    const pages = {}; (j.query.pages||[]).forEach(p=>pages[p.title]=p);
+    chunk.forEach(t=>{ const p=pages[map[t]]; if(p && p.thumbnail && !/\.svg/i.test(p.pageimage||'')) out[t]={src:p.thumbnail.source, file:p.pageimage}; });
+  }
+  return out;
+}
+function picLoad(kind){
+  view(`<div class="big-emoji">⏳</div><h2>نجيب الصور من ويكيبيديا…</h2>`);
+  const list = D[kind];
+  const ready = picCache[kind] ? Promise.resolve(picCache[kind]) : wikiImages(list.map(x=>x[0]));
+  ready.then(imgs=>{
+    picCache[kind]=imgs;
+    const items = list.filter(x=>imgs[x[0]]).map(x=>({item:x, img:imgs[x[0]]}));
+    if(items.length<3) throw new Error('few');
+    // نحمّل الصور مسبقاً
+    items.forEach(it=>{ const im=new Image(); im.src=it.img.src; });
+    replace(()=>picIntro(kind, {pool:shuffle(items), turn:0}));
+  }).catch(()=>{
+    if(S.stack[S.stack.length-1]===undefined) return;
+    view(`<div class="big-emoji">📶</div><h2>ما قدرنا نجيب الصور</h2>
+      <div class="note">ألعاب الصور تحتاج إنترنت. تأكد إن الجوال متصل وجرّب مرة ثانية.</div>
+      <div class="row"><button class="btn big" data-a="re">جرّب مرة ثانية 🔁</button><button class="btn ghost" data-a="home">الرئيسية</button></div>`);
+    on('[data-a=re]',()=>picLoad(kind)); on('[data-a=home]',home);
+  });
+}
+function picIntro(kind, g){
+  const z = kind==='zoom';
+  view(`<div class="big-emoji">${z?'🔍':'📍'}</div><h2>${z?'زووم':'وين هذا المكان؟'}</h2>
+    <div class="note">${z
+      ? 'تطلع صورة مقرّبة مرة وتبعد شوي شوي. أول فريق يعرفها يضغط <b>الجرس 🔔</b>.<br>كل ما عرفتوها أبكر، نقاطكم أكثر (300 أو 200 أو 100).'
+      : 'تطلع صورة لمكان مشهور. أول فريق يعرف وش هو ووينه ياخذ النقاط.<br>اسم المكان = 100 نقطة، واسمه مع مدينته أو دولته = 200 نقطة.'}
+      <br><small>الصور من ويكيبيديا (ويكيميديا كومنز) بتراخيص حرة.</small></div>
+    <div class="row"><button class="btn big" data-a="go">يلا نبدأ ▶</button></div>`);
+  on('[data-a=go]',()=>replace(()=>z?zoomRound(g):placeRound(g)));
+}
+function nextItem(g){ if(!g.pool.length) return null; return g.pool.pop(); }
+function picOver(kind){
+  view(`<div class="big-emoji">🏁</div><h2>خلصت الصور!</h2>
+    <div class="row"><button class="btn big" data-a="again">من جديد 🔁</button><button class="btn ghost" data-a="home">الرئيسية</button></div>`);
+  on('[data-a=again]',()=>replace(()=>picLoad(kind))); on('[data-a=home]',home);
+}
+function awardRow(pts){
+  return `<div class="row">${pts.map(p=>`<button class="btn tA" data-w="0" data-p="${p}">${esc(S.teams[0].name)} +${p}</button>`).join('')}
+    ${pts.map(p=>`<button class="btn tB" data-w="1" data-p="${p}">${esc(S.teams[1].name)} +${p}</button>`).join('')}
+    <button class="btn ghost" data-w="-1" data-p="0">ولا أحد</button></div>`;
+}
+function zoomRound(g){
+  const it = nextItem(g); if(!it) return picOver('zoom');
+  const DUR = 25000, MAX = 9;
+  const ox = 20+Math.random()*60, oy = 20+Math.random()*60;
+  view(`<div class="picbox"><img id="pic" src="${esc(it.img.src)}" style="transform-origin:${ox}% ${oy}%;transform:scale(${MAX})"></div>
+    <div class="row" id="ctl"><button class="btn big red" data-a="buzz">🔔 عرفناها!</button></div>
+    <div class="credit">📷 ويكيميديا كومنز: ${esc(it.img.file)}</div>`);
+  const img=document.getElementById('pic'); let t0=null, stopped=false, raf=0, frac=0;
+  const step = ts=>{ if(stopped || !img.isConnected) return; if(t0===null) t0=ts; frac=Math.min(1,(ts-t0)/DUR);
+    img.style.transform=`scale(${1+(MAX-1)*Math.pow(1-frac,2)})`; if(frac<1) raf=requestAnimationFrame(step); else reveal(); };
+  const startAnim = ()=>{ raf=requestAnimationFrame(step); };
+  if(img.complete) startAnim(); else { img.onload=startAnim; img.onerror=()=>replace(()=>zoomRound(g)); }
+  function reveal(){
+    stopped=true; cancelAnimationFrame(raf);
+    const pts = frac<1/3?300:frac<2/3?200:100;
+    document.getElementById('ctl').outerHTML = `<div class="ans" style="text-align:center">✅ ${esc(it.item[1])}</div>
+      <div class="sub">النقاط: ${pts}</div>
+      <div class="row"><button class="btn ghost" data-a="full">🖼️ اكشف كاملة</button></div>${awardRow([pts])}`;
+    document.querySelector('.picbox').classList.add('small');
+    on('[data-a=full]',()=>{ img.style.transition='transform .8s'; img.style.transform='scale(1)'; });
+    on('[data-w]',el=>{ const w=+el.dataset.w, p=+el.dataset.p; if(w>=0){addScore(w,p); good();} replace(()=>zoomRound(g)); });
+  }
+  on('[data-a=buzz]',()=>{ beep(1200,.3,'square',.25); reveal(); });
+}
+function placeRound(g){
+  const it = nextItem(g); if(!it) return picOver('places');
+  view(`<div class="picbox"><img id="pic" src="${esc(it.img.src)}" style="object-fit:contain"></div>
+    <div class="timer" id="tm" style="font-size:6vmin"></div>
+    <div id="ctl"><div class="row"><button class="btn big" data-a="show">👀 اكشف الجواب</button></div></div>
+    <div class="credit">📷 ويكيميديا كومنز: ${esc(it.img.file)}</div>`);
+  const img=document.getElementById('pic'); img.onerror=()=>replace(()=>placeRound(g));
+  startTimer(30, document.getElementById('tm'));
+  on('[data-a=show]',()=>{ stopTimer();
+    document.querySelector('.picbox').classList.add('small'); document.getElementById('tm').style.display='none';
+    document.getElementById('ctl').innerHTML = `<div class="ans" style="text-align:center">📍 ${esc(it.item[1])} — <span style="color:#fff">${esc(it.item[2])}</span></div>${awardRow([100,200])}`;
+    on('[data-w]',el=>{ const w=+el.dataset.w, p=+el.dataset.p; if(w>=0){addScore(w,p); good();} replace(()=>placeRound(g)); });
+  });
 }
 
 home();
