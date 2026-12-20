@@ -64,13 +64,14 @@ function homeScreen(){
   view(`
     <h1>جمعتنا 🎉</h1>
     <div class="sub">ألعاب جماعية للأهل والربع — فريقين على شاشة وحدة</div>
-    <div class="grid g3">
+    <div class="grid g4">
       <button class="gamecard c1" data-g="quiz"><div class="ic">❓</div><b>سؤال وجواب</b><span>اختاروا 6 فئات، 36 سؤال</span></button>
       <button class="gamecard c2" data-g="out"><div class="ic">🕵️</div><b>برا السالفة</b><span>مين اللي ما يدري؟</span></button>
       <button class="gamecard c3" data-g="act"><div class="ic">🎭</div><b>تمثيل وتحديات</b><span>بدون كلام وحركة</span></button>
       <button class="gamecard c4" data-g="tab"><div class="ic">🚫</div><b>ممنوع تقول</b><span>اشرح بدون الكلمات الممنوعة</span></button>
       <button class="gamecard c5" data-g="zoom"><div class="ic">🔍</div><b>زووم</b><span>صورة مقرّبة تبعد شوي شوي</span></button>
       <button class="gamecard c6" data-g="place"><div class="ic">📍</div><b>وين هذا المكان؟</b><span>معالم من السعودية والعالم</span></button>
+      <button class="gamecard c7" data-g="rebus"><div class="ic">🧩</div><b>تحدي الصور</b><span>ركّبوا الكلمة من الصور والحروف</span></button>
     </div>
     <div class="row">
       <button class="btn ghost" data-a="names">✏️ أسماء الفرق</button>
@@ -82,6 +83,7 @@ function homeScreen(){
   on('[data-g=tab]',()=>go(()=>turnIntro('taboo')));
   on('[data-g=zoom]',()=>go(()=>picLoad('zoom')));
   on('[data-g=place]',()=>go(()=>picLoad('places')));
+  on('[data-g=rebus]',()=>go(rebusLoad));
   on('[data-a=names]',()=>go(namesScreen));
   on('[data-a=reset]',()=>{ if(confirm('تبي تصفّر نقاط الفريقين؟')){ S.teams.forEach(t=>t.score=0); save(); homeScreen(); } });
 }
@@ -389,6 +391,62 @@ function placeRound(g){
     document.querySelector('.picbox').classList.add('small'); document.getElementById('tm').style.display='none';
     document.getElementById('ctl').innerHTML = `<div class="ans" style="text-align:center">📍 ${esc(it.item[1])} — <span style="color:#fff">${esc(it.item[2])}</span></div>${awardRow([100,200])}`;
     on('[data-w]',el=>{ const w=+el.dataset.w, p=+el.dataset.p; if(w>=0){addScore(w,p); good();} replace(()=>placeRound(g)); });
+  });
+}
+
+// ---------- تحدي الصور ----------
+function rebusLoad(){
+  view(`<div class="big-emoji">⏳</div><h2>نجيب الصور من ويكيبيديا…</h2>`);
+  const titles = [...new Set(D.rebus.flatMap(r=>r[0].filter(p=>p[0]==='@').map(p=>p.slice(1).split('=')[0])))];
+  const ready = picCache.rebus ? Promise.resolve(picCache.rebus) : wikiImages(titles);
+  ready.then(imgs=>{
+    picCache.rebus = imgs;
+    const items = D.rebus.filter(r=>r[0].every(p=>p[0]!=='@' || imgs[p.slice(1).split('=')[0]]));
+    if(items.length<3) throw new Error('few');
+    Object.values(imgs).forEach(v=>{ const im=new Image(); im.src=v.src; });
+    replace(()=>rebusIntro({pool:shuffle(items), imgs}));
+  }).catch(()=>{
+    view(`<div class="big-emoji">📶</div><h2>ما قدرنا نجيب الصور</h2>
+      <div class="note">هذي اللعبة تحتاج إنترنت. تأكد إن الجوال متصل وجرّب مرة ثانية.</div>
+      <div class="row"><button class="btn big" data-a="re">جرّب مرة ثانية 🔁</button><button class="btn ghost" data-a="home">الرئيسية</button></div>`);
+    on('[data-a=re]',rebusLoad); on('[data-a=home]',home);
+  });
+}
+function rebusIntro(g){
+  view(`<div class="big-emoji">🧩</div><h2>تحدي الصور</h2>
+    <div class="note">تطلع صور وحروف، ركّبوا اسم الصورة مع الحروف وطلّعوا الكلمة.<br>
+      مثال: صورة <b>دب</b> + حرف <b>ي</b> = <b>دبي</b><br>
+      أول فريق يجاوب صح ياخذ 200 نقطة، ولو استخدمتوا التلميح تصير 100.
+      <br><small>الصور من ويكيبيديا (ويكيميديا كومنز) بتراخيص حرة.</small></div>
+    <div class="row"><button class="btn big" data-a="go">يلا نبدأ ▶</button></div>`);
+  on('[data-a=go]',()=>replace(()=>rebusRound(g)));
+}
+function rebusRound(g){
+  if(!g.pool.length){
+    view(`<div class="big-emoji">🏁</div><h2>خلصت الألغاز!</h2>
+      <div class="row"><button class="btn big" data-a="again">من جديد 🔁</button><button class="btn ghost" data-a="home">الرئيسية</button></div>`);
+    on('[data-a=again]',()=>replace(()=>rebusIntro({pool:shuffle(D.rebus.filter(r=>r[0].every(p=>p[0]!=='@'||g.imgs[p.slice(1).split('=')[0]]))), imgs:g.imgs})));
+    on('[data-a=home]',home); return;
+  }
+  const [parts, answer] = g.pool.pop(); let hinted=false;
+  const files=[];
+  const html = parts.map(p=>{
+    if(p[0]==='@'){ const [t,name]=p.slice(1).split('='); const im=g.imgs[t]; files.push(im.file);
+      return `<div class="rb-img"><img src="${esc(im.src)}"><div class="rb-name">${esc(name)}</div></div>`; }
+    return `<div class="rb-txt">${esc(p)}</div>`;
+  }).join('<div class="rb-plus">+</div>');
+  view(`<div class="rebus">${html}<div class="rb-plus">=</div><div class="rb-txt">؟</div></div>
+    <div class="timer" id="tm" style="font-size:6vmin"></div>
+    <div id="ctl"><div class="row"><button class="btn ghost" data-a="hint">💡 تلميح</button><button class="btn big" data-a="show">👀 اكشف الجواب</button></div></div>
+    <div class="credit">📷 ويكيميديا كومنز: ${files.map(esc).join(' · ')}</div>`);
+  startTimer(45, document.getElementById('tm'));
+  on('[data-a=hint]',el=>{ hinted=true; document.querySelectorAll('.rb-name').forEach(n=>n.style.visibility='visible'); el.disabled=true; el.style.opacity=.4; });
+  on('[data-a=show]',()=>{ stopTimer();
+    document.querySelectorAll('.rb-name').forEach(n=>n.style.visibility='visible');
+    const last=document.querySelectorAll('.rb-txt'); last[last.length-1].textContent=answer; last[last.length-1].classList.add('rb-ans');
+    const p = hinted?100:200;
+    document.getElementById('ctl').innerHTML = awardRow([p]);
+    on('[data-w]',el=>{ const w=+el.dataset.w, pp=+el.dataset.p; if(w>=0){addScore(w,pp); good();} replace(()=>rebusRound(g)); });
   });
 }
 
