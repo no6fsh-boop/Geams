@@ -64,17 +64,19 @@ function homeScreen(){
   view(`
     <h1>جمعتنا 🎉</h1>
     <div class="sub">ألعاب جماعية للأهل والربع — فريقين على شاشة وحدة</div>
-    <div class="grid g5">
-      <button class="gamecard c1" data-g="quiz"><div class="ic">❓</div><b>سؤال وجواب</b><span>اختاروا 6 فئات، 36 سؤال</span></button>
-      <button class="gamecard c2" data-g="out"><div class="ic">🕵️</div><b>برا السالفة</b><span>مين اللي ما يدري؟</span></button>
-      <button class="gamecard c3" data-g="act"><div class="ic">🎭</div><b>تمثيل وتحديات</b><span>بدون كلام وحركة</span></button>
-      <button class="gamecard c4" data-g="tab"><div class="ic">🚫</div><b>ممنوع تقول</b><span>اشرح بدون الكلمات الممنوعة</span></button>
-      <button class="gamecard c5" data-g="zoom"><div class="ic">🔍</div><b>زووم</b><span>صورة مقرّبة تبعد شوي شوي</span></button>
-      <button class="gamecard c6" data-g="place"><div class="ic">📍</div><b>وين هذا المكان؟</b><span>معالم من السعودية والعالم</span></button>
-      <button class="gamecard c7" data-g="rebus"><div class="ic">🧩</div><b>تحدي الصور</b><span>ركّبوا الكلمة من الصور والحروف</span></button>
-      <button class="gamecard c8" data-g="links"><div class="ic">🔗</div><b>وش الرابط؟</b><span>4 كلمات، وش يجمعها؟</span></button>
-      <button class="gamecard c9" data-g="prov"><div class="ic">📜</div><b>كمّل المثل</b><span>أمثال وأبيات شعر</span></button>
-      <button class="gamecard c10" data-g="letters"><div class="ic">📝</div><b>لعبة الحروف</b><span>سؤال ومعه أول حرف من الجواب</span></button>
+    <div class="grid g4 homegrid">
+      <button class="gamecard c1" data-g="quiz"><div class="ic">❓</div><div class="tx"><b>سؤال وجواب</b><span>اختاروا 6 فئات، 36 سؤال</span></div></button>
+      <button class="gamecard c2" data-g="out"><div class="ic">🕵️</div><div class="tx"><b>برا السالفة</b><span>مين اللي ما يدري؟</span></div></button>
+      <button class="gamecard c3" data-g="act"><div class="ic">🎭</div><div class="tx"><b>تمثيل وتحديات</b><span>بدون كلام وحركة</span></div></button>
+      <button class="gamecard c4" data-g="tab"><div class="ic">🚫</div><div class="tx"><b>ممنوع تقول</b><span>اشرح بدون الكلمات الممنوعة</span></div></button>
+      <button class="gamecard c5" data-g="zoom"><div class="ic">🔍</div><div class="tx"><b>زووم</b><span>صورة مقرّبة تبعد شوي شوي</span></div></button>
+      <button class="gamecard c6" data-g="place"><div class="ic">📍</div><div class="tx"><b>وين هذا المكان؟</b><span>معالم من السعودية والعالم</span></div></button>
+      <button class="gamecard c7" data-g="rebus"><div class="ic">🧩</div><div class="tx"><b>تحدي الصور</b><span>ركّبوا الكلمة من الصور والحروف</span></div></button>
+      <button class="gamecard c8" data-g="links"><div class="ic">🔗</div><div class="tx"><b>وش الرابط؟</b><span>4 كلمات، وش يجمعها؟</span></div></button>
+      <button class="gamecard c9" data-g="prov"><div class="ic">📜</div><div class="tx"><b>كمّل المثل</b><span>أمثال وأبيات شعر</span></div></button>
+      <button class="gamecard c10" data-g="letters"><div class="ic">📝</div><div class="tx"><b>لعبة الحروف</b><span>سؤال ومعه أول حرف من الجواب</span></div></button>
+      <button class="gamecard c11" data-g="career"><div class="ic">⚽</div><div class="tx"><b>مسيرة لاعب</b><span>الأندية تنكشف وحدة وحدة</span></div></button>
+      <button class="gamecard c12" data-g="buzz"><div class="ic">🔔</div><div class="tx"><b>الجرس</b><span>أسرع فريق يضغط يجاوب</span></div></button>
     </div>
     <div class="row">
       <button class="btn ghost" data-a="names">✏️ أسماء الفرق</button>
@@ -90,6 +92,8 @@ function homeScreen(){
   on('[data-g=links]',()=>go(()=>cardIntro(CARDS.links)));
   on('[data-g=prov]',()=>go(()=>cardIntro(CARDS.prov)));
   on('[data-g=letters]',()=>go(()=>cardIntro(CARDS.letters)));
+  on('[data-g=career]',()=>go(careerIntro));
+  on('[data-g=buzz]',()=>go(buzzIntro));
   on('[data-a=names]',()=>go(namesScreen));
   on('[data-a=reset]',()=>{ if(confirm('تبي تصفّر نقاط الفريقين؟')){ S.teams.forEach(t=>t.score=0); save(); homeScreen(); } });
 }
@@ -500,6 +504,88 @@ function cardRound(cfg, pool){
     document.getElementById('ctl').innerHTML = `<div class="ans">${cfg.reveal(it)}</div>${awardRow([st.pts])}`;
     on('[data-w]',el=>{ const w=+el.dataset.w, p=+el.dataset.p; if(w>=0){addScore(w,p); good();} replace(()=>cardRound(cfg,pool)); });
   });
+}
+
+// ---------- مسيرة لاعب ----------
+function careerIntro(){
+  view(`<div class="big-emoji">⚽</div><h2>مسيرة لاعب</h2>
+    <div class="note">أندية اللاعب تنكشف بالترتيب من أول نادي لآخر نادي. أول فريق يعرف مين اللاعب ياخذ النقاط.<br>
+      تبدأ بـ 500 نقطة، وكل نادي ينكشف ينقص 100 (أقل شي 100).<br><small>كل اللاعبين معتزلين.</small></div>
+    <div class="row"><button class="btn big" data-a="go">يلا نبدأ ▶</button></div>`);
+  on('[data-a=go]',()=>replace(()=>careerRound(shuffle(D.careers))));
+}
+function careerRound(pool){
+  if(!pool.length){
+    view(`<div class="big-emoji">🏁</div><h2>خلص اللاعبين!</h2>
+      <div class="row"><button class="btn big" data-a="again">من جديد 🔁</button><button class="btn ghost" data-a="home">الرئيسية</button></div>`);
+    on('[data-a=again]',()=>replace(()=>careerRound(shuffle(D.careers)))); on('[data-a=home]',home); return;
+  }
+  const [name, nat, clubs] = pool.pop(); let shown=1, hint=false;
+  const pts = ()=>Math.max(100, 500-(shown-1)*100-(hint?100:0));
+  view(`<div class="qbox"><div class="qmeta">⚽ مين اللاعب؟ — النقاط: <span id="pp">500</span></div>
+      <div class="career" id="cr">${clubs.map((c,i)=>`<div class="club ${i<1?'on':''}">${i<1?esc(c):(i+1)}</div>${i<clubs.length-1?'<span class="arrow">←</span>':''}`).join('')}</div>
+      <div class="sub" id="nat" style="visibility:hidden">🏳️ ${esc(nat)}</div>
+      <div id="ctl"><div class="row">
+        <button class="btn blue" data-a="more">النادي اللي بعده ➕</button>
+        <button class="btn ghost" data-a="hint">💡 الجنسية والمركز (−100)</button>
+        <button class="btn big" data-a="show">👀 اكشف</button></div></div>
+    </div>`);
+  const upd=()=>document.getElementById('pp').textContent=pts();
+  on('[data-a=more]',el=>{ if(shown>=clubs.length) return; const c=document.querySelectorAll('.club')[shown]; c.textContent=clubs[shown]; c.classList.add('on'); shown++; upd(); beep(700,.1); if(shown>=clubs.length){el.disabled=true; el.style.opacity=.4;} });
+  on('[data-a=hint]',el=>{ hint=true; document.getElementById('nat').style.visibility='visible'; el.disabled=true; el.style.opacity=.4; upd(); });
+  on('[data-a=show]',()=>{
+    const p=pts();
+    document.querySelectorAll('.club').forEach((c,i)=>{c.textContent=clubs[i]; c.classList.add('on');});
+    document.getElementById('nat').style.visibility='visible';
+    document.getElementById('ctl').innerHTML = `<div class="ans">✅ ${esc(name)}</div>${awardRow([p])}`;
+    on('[data-w]',el=>{ const w=+el.dataset.w, pp=+el.dataset.p; if(w>=0){addScore(w,pp); good();} replace(()=>careerRound(pool)); });
+  });
+}
+
+// ---------- الجرس ----------
+function buzzPool(){ return shuffle(D.quiz.flatMap(c=>c.levels.flatMap((lv,l)=>lv.map(q=>({q:q[0],a:q[1],cat:c.name,icon:c.icon,pts:(l+1)*100}))))); }
+function buzzIntro(){
+  view(`<div class="big-emoji">🔔</div><h2>الجرس</h2>
+    <div class="note">حطوا الجوال على الطاولة بين الفريقين. كل فريق له جرس في جهته.<br>
+      يطلع السؤال، وأول واحد يضغط جرس فريقه يجاوب. لو غلط، الجرس ينتقل للفريق الثاني!</div>
+    <div class="row"><button class="btn big" data-a="go">يلا نبدأ ▶</button></div>`);
+  on('[data-a=go]',()=>replace(()=>buzzRound(buzzPool())));
+}
+function buzzRound(pool){
+  if(!pool.length) return replace(()=>buzzRound(buzzPool()));
+  const it = pool.pop(); let locked=[false,false];
+  view(`<div class="qbox" style="padding:2.5vmin"><div class="qmeta">${it.icon} ${esc(it.cat)} — ${it.pts} نقطة</div>
+      <div class="qtext" style="font-size:6.5vmin;margin:1vmin 0">${esc(it.q)}</div>
+      <div id="st" class="sub">اضغطوا الجرس! 🔔</div></div>
+    <div class="buzzers">
+      <button class="buzzer tA" data-b="0">🔔<br>${esc(S.teams[0].name)}</button>
+      <button class="buzzer tB" data-b="1">🔔<br>${esc(S.teams[1].name)}</button>
+    </div>
+    <div id="ctl" class="row"><button class="btn ghost" data-a="skip">⏭ سؤال ثاني</button></div>`);
+  let active=-1;
+  const press = (b,e)=>{ if(e) e.preventDefault(); if(active>=0 || locked[b]) return; active=b;
+    beep(b?660:880,.4,'square',.3);
+    document.querySelectorAll('.buzzer').forEach((x,i)=>{ x.classList.toggle('won', i===b); x.classList.toggle('dim', i!==b); });
+    document.getElementById('st').innerHTML = `<b style="color:${b?'var(--t2)':'var(--t1)'}">${esc(S.teams[b].name)}</b> ضغط أول! جاوبوا…`;
+    document.getElementById('ctl').innerHTML = `<button class="btn big green" data-a="ok">✔ صح</button><button class="btn big red" data-a="no">✖ غلط</button>`;
+    on('[data-a=ok]',()=>{ good(); addScore(b,it.pts); showAns(true); });
+    on('[data-a=no]',()=>{ bad(); locked[b]=true;
+      if(locked[0]&&locked[1]) return showAns(false);
+      active=-1; document.querySelectorAll('.buzzer').forEach((x,i)=>{ x.classList.remove('won'); x.classList.toggle('dim', locked[i]); });
+      document.getElementById('st').innerHTML = `غلط! الجرس الحين لـ <b style="color:${b?'var(--t1)':'var(--t2)'}">${esc(S.teams[1-b].name)}</b> 🔔`;
+      document.getElementById('ctl').innerHTML = `<button class="btn ghost" data-a="ans">👀 اكشف الجواب</button>`;
+      on('[data-a=ans]',()=>showAns(false));
+    });
+  };
+  document.querySelectorAll('.buzzer').forEach(btn=>{ const b=+btn.dataset.b;
+    btn.addEventListener('touchstart',e=>press(b,e),{passive:false}); btn.addEventListener('mousedown',e=>press(b,e)); });
+  function showAns(won){
+    document.querySelector('.buzzers').style.display='none';
+    document.getElementById('st').innerHTML = `<div class="ans">✅ ${esc(it.a)}</div>`;
+    document.getElementById('ctl').innerHTML = `<button class="btn big" data-a="next">السؤال اللي بعده ▶</button>`;
+    on('[data-a=next]',()=>replace(()=>buzzRound(pool)));
+  }
+  on('[data-a=skip]',()=>replace(()=>buzzRound(pool)));
 }
 
 home();
