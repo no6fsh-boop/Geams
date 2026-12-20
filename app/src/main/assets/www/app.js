@@ -424,13 +424,12 @@ function rebusLoad(){
 }
 function rebusIntro(g){
   view(`<h2>🧩 تحدي الصور</h2>
-    <div class="note">ركّبوا أسماء الصور مع الحروف وطلّعوا الكلمة: صورة <b>دب</b> + <b>ي</b> = <b>دبي</b> — <b>كرة</b> + <b>قدم</b> = <b>كرة القدم</b><br>
-      🔥 في <b>الصعب</b> ممكن يكون اسم الصورة <b>بالإنجليزي</b>: صورة شمس (Sun = صن) + <b>دوق</b> = <b>صندوق</b><br>
-      الصح = 200 نقطة (الإنجليزي 300)، والتلميح ينزلها للنص.<br><small>الصور من ويكيبيديا (ويكيميديا كومنز).</small></div>
-    <div class="row"><button class="btn big green" data-lv="easy">😊 عادي (أسماء عربية)</button><button class="btn big red" data-lv="hard">🔥 صعب (عربي وإنجليزي)</button></div>`);
-  on('[data-lv]',el=>{ const hard = el.dataset.lv==='hard';
-    const pool = shuffle(g.all.filter(r=>hard || !r[0].some(p=>p[0]==='@' && p.split('=').length>2)));
-    replace(()=>rebusRound({pool, imgs:g.imgs, all:g.all, hard})); });
+    <div class="note">ركّبوا أسماء الصور مع الحروف وطلّعوا الكلمة.<br>
+      ⚠️ انتبهوا: اسم الصورة مرة يكون <b>بالعربي</b> ومرة <b>بالإنجليزي</b>!<br>
+      مثال: صورة شمس (Sun = صن) + <b>دوق</b> = <b>صندوق</b><br>
+      المتوسط = 200 نقطة، والصعب (الإنجليزي) = 300، والتلميح ينزلها للنص.<br><small>الصور من ويكيبيديا (ويكيميديا كومنز).</small></div>
+    <div class="row"><button class="btn big" data-a="go">يلا نبدأ ▶</button></div>`);
+  on('[data-a=go]',()=>replace(()=>rebusRound({pool:shuffle(g.all), imgs:g.imgs, all:g.all})));
 }
 function rebusRound(g){
   if(!g.pool.length){
