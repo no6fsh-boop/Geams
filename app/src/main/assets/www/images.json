@@ -123,10 +123,6 @@
   "src": "img/hamburger.jpg",
   "file": "RedDot_Burger.jpg"
  },
- "Popcorn": {
-  "src": "img/popcorn.jpg",
-  "file": "Popcorn_-_Studio_-_2011.jpg"
- },
  "Honey": {
   "src": "img/honey.jpg",
   "file": "Runny_hunny.jpg"
@@ -323,10 +319,6 @@
   "src": "img/sydney_opera_house.jpg",
   "file": "Sydney_opera_house_side_view.jpg"
  },
- "House": {
-  "src": "img/house.jpg",
-  "file": "Katsura_Imperial_Villa_in_Spring.jpg"
- },
  "Ladder": {
   "src": "img/ladder.jpg",
   "file": "Ladder.webp"
@@ -370,10 +362,6 @@
  "River": {
   "src": "img/river.jpg",
   "file": "Pirogue_running_on_the_Mekong_at_golden_hour_between_Don_Det_and_Don_Khon_Laos.jpg"
- },
- "Sea": {
-  "src": "img/sea.jpg",
-  "file": "Mediterranean_Sea_16.61811E_38.99124N.jpg"
  },
  "Lantern": {
   "src": "img/lantern.jpg",
