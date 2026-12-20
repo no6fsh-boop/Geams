@@ -312,6 +312,9 @@ function chal(t){
 // ---------- ألعاب الصور (ويكيبيديا) ----------
 const picCache = {};
 async function wikiImages(titles){
+  // أول شي: الصور المحفوظة داخل التطبيق (تشتغل بدون إنترنت)
+  const L = window.IMAGES || {};
+  if(titles.every(t=>L[t])){ const o={}; titles.forEach(t=>o[t]=L[t]); return o; }
   const out = {};
   for(let i=0;i<titles.length;i+=45){
     const chunk = titles.slice(i,i+45);
@@ -323,6 +326,7 @@ async function wikiImages(titles){
     const pages = {}; (j.query.pages||[]).forEach(p=>pages[p.title]=p);
     chunk.forEach(t=>{ const p=pages[map[t]]; if(p && p.thumbnail && !/\.svg/i.test(p.pageimage||'')) out[t]={src:p.thumbnail.source, file:p.pageimage}; });
   }
+  titles.forEach(t=>{ if(!out[t] && L[t]) out[t]=L[t]; });
   return out;
 }
 function picLoad(kind){
