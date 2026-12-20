@@ -424,8 +424,8 @@ function rebusLoad(){
 }
 function rebusIntro(g){
   view(`<div class="big-emoji">🧩</div><h2>تحدي الصور</h2>
-    <div class="note">تطلع صور وحروف، ركّبوا اسم الصورة مع الحروف وطلّعوا الكلمة.<br>
-      مثال: صورة <b>دب</b> + حرف <b>ي</b> = <b>دبي</b><br>
+    <div class="note">تطلع صورتين، أو صورة مع حروف. ركّبوا الأسماء مع بعض وطلّعوا الكلمة.<br>
+      مثال: صورة <b>دب</b> + حرف <b>ي</b> = <b>دبي</b><br>أو صورتين: <b>كرة</b> + <b>قدم</b> = <b>كرة القدم</b><br>
       أول فريق يجاوب صح ياخذ 200 نقطة، ولو استخدمتوا التلميح تصير 100.
       <br><small>الصور من ويكيبيديا (ويكيميديا كومنز) بتراخيص حرة.</small></div>
     <div class="row"><button class="btn big" data-a="go">يلا نبدأ ▶</button></div>`);
@@ -454,6 +454,7 @@ function rebusRound(g){
   on('[data-a=show]',()=>{ stopTimer();
     document.querySelectorAll('.rb-name').forEach(n=>n.style.visibility='visible');
     const last=document.querySelectorAll('.rb-txt'); last[last.length-1].textContent=answer; last[last.length-1].classList.add('rb-ans');
+    document.getElementById('tm').style.display='none';
     const p = hinted?100:200;
     document.getElementById('ctl').innerHTML = awardRow([p]);
     on('[data-w]',el=>{ const w=+el.dataset.w, pp=+el.dataset.p; if(w>=0){addScore(w,pp); good();} replace(()=>rebusRound(g)); });
