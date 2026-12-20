@@ -1,0 +1,297 @@
+(function(){
+"use strict";
+const D = window.DATA;
+const $app = document.getElementById('app');
+const $top = document.getElementById('top');
+
+// ---------- الحالة ----------
+const S = { teams:[{name:'الفريق الأول',score:0},{name:'الفريق الثاني',score:0}], stack:[], turn:-1, hideTop:false };
+try { const s = JSON.parse(localStorage.getItem('jamaa_teams')); if (s && s.length===2) S.teams = s; } catch(e){}
+function save(){ try{ localStorage.setItem('jamaa_teams', JSON.stringify(S.teams)); }catch(e){} }
+
+// ---------- أدوات ----------
+const shuffle = a => { a=a.slice(); for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];} return a; };
+const pick = a => a[Math.floor(Math.random()*a.length)];
+const esc = s => String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function addScore(t, n){ S.teams[t].score = Math.max(0, S.teams[t].score + n); save(); top(); }
+
+let actx=null;
+function beep(f=880, d=0.15, type='sine', vol=0.25){
+  try{ actx = actx || new (window.AudioContext||window.webkitAudioContext)();
+    const o=actx.createOscillator(), g=actx.createGain(); o.type=type; o.frequency.value=f;
+    g.gain.setValueAtTime(vol, actx.currentTime); g.gain.exponentialRampToValueAtTime(0.001, actx.currentTime+d);
+    o.connect(g); g.connect(actx.destination); o.start(); o.stop(actx.currentTime+d);
+  }catch(e){}
+}
+const good = ()=>{ beep(660,.12); setTimeout(()=>beep(990,.18),110); };
+const bad = ()=> beep(180,.35,'sawtooth',.2);
+const endBuzz = ()=>{ beep(300,.25,'square',.2); setTimeout(()=>beep(220,.5,'square',.2),250); };
+
+let timerId=null;
+function stopTimer(){ if(timerId){ clearInterval(timerId); timerId=null; } }
+function startTimer(sec, el, onEnd){
+  stopTimer(); let left=sec; const draw=()=>{ if(!el.isConnected){stopTimer();return;} el.textContent=left; el.classList.toggle('low', left<=5); };
+  draw();
+  timerId=setInterval(()=>{ left--; if(left<=5 && left>0) beep(1000,.08); draw();
+    if(left<=0){ stopTimer(); endBuzz(); onEnd&&onEnd(); } },1000);
+}
+
+// ---------- التنقل ----------
+function go(fn){ stopTimer(); S.stack.push(fn); fn(); }
+function replace(fn){ stopTimer(); S.stack.pop(); S.stack.push(fn); fn(); }
+function home(){ stopTimer(); S.stack=[homeScreen]; homeScreen(); }
+window.appBack = function(){
+  stopTimer();
+  if(S.stack.length>1){ S.stack.pop(); S.stack[S.stack.length-1](); return true; }
+  return false;
+};
+
+function top(){
+  if(S.hideTop){ $top.innerHTML = `<button class="home" data-a="home">🏠</button><div class="team" style="background:var(--card)">🤫 شاشة سرّية</div>`; }
+  else $top.innerHTML = `<button class="home" data-a="home">🏠</button>`+
+    S.teams.map((t,i)=>`<div class="team ${i?'tB':'tA'} ${S.turn===i?'turn':''}"><span>${esc(t.name)}</span><span class="sc">${t.score}</span></div>`).join('');
+  $top.querySelector('[data-a=home]').onclick = home;
+}
+function view(html, opts={}){
+  S.turn = opts.turn===undefined ? -1 : opts.turn; S.hideTop = !!opts.secret;
+  top(); $app.innerHTML = html; $app.scrollTop=0;
+}
+// ربط الأزرار
+function on(sel, fn){ $app.querySelectorAll(sel).forEach(el=>el.addEventListener('click', e=>fn(el,e))); }
+
+// ---------- الرئيسية ----------
+function homeScreen(){
+  view(`
+    <h1>جمعتنا 🎉</h1>
+    <div class="sub">ألعاب جماعية للأهل والربع — فريقين على شاشة وحدة</div>
+    <div class="grid g4">
+      <button class="gamecard c1" data-g="quiz"><div class="ic">❓</div><b>سؤال وجواب</b><span>اختاروا 6 فئات، 36 سؤال</span></button>
+      <button class="gamecard c2" data-g="out"><div class="ic">🕵️</div><b>برا السالفة</b><span>مين اللي ما يدري؟</span></button>
+      <button class="gamecard c3" data-g="act"><div class="ic">🎭</div><b>تمثيل وتحديات</b><span>بدون كلام وحركة</span></button>
+      <button class="gamecard c4" data-g="tab"><div class="ic">🚫</div><b>ممنوع تقول</b><span>اشرح بدون الكلمات الممنوعة</span></button>
+    </div>
+    <div class="row">
+      <button class="btn ghost" data-a="names">✏️ أسماء الفرق</button>
+      <button class="btn ghost" data-a="reset">🔄 تصفير النقاط</button>
+    </div>`);
+  on('[data-g=quiz]',()=>go(quizSetup));
+  on('[data-g=out]',()=>go(outSetup));
+  on('[data-g=act]',()=>go(actMenu));
+  on('[data-g=tab]',()=>go(()=>turnIntro('taboo')));
+  on('[data-a=names]',()=>go(namesScreen));
+  on('[data-a=reset]',()=>{ if(confirm('تبي تصفّر نقاط الفريقين؟')){ S.teams.forEach(t=>t.score=0); save(); homeScreen(); } });
+}
+
+function namesScreen(){
+  view(`<h2>✏️ أسماء الفرق</h2>
+    <div class="grid" style="grid-template-columns:1fr 1fr;max-width:140vmin;margin:auto">
+      <input class="tn" id="n0" maxlength="18" value="${esc(S.teams[0].name)}">
+      <input class="tn" id="n1" maxlength="18" value="${esc(S.teams[1].name)}">
+    </div>
+    <div class="row"><button class="btn big" data-a="ok">حفظ ✔</button></div>`);
+  on('[data-a=ok]',()=>{ [0,1].forEach(i=>{ const v=document.getElementById('n'+i).value.trim(); if(v) S.teams[i].name=v; }); save(); window.appBack(); });
+}
+
+// ---------- سؤال وجواب ----------
+function quizSetup(){
+  const sel = new Set();
+  const draw = ()=>{
+    view(`<h2>اختاروا 6 فئات</h2><div class="sub">اخترتوا ${sel.size} من 6</div>
+      <div class="grid g5">${D.quiz.map((c,i)=>`<button class="chip ${sel.has(i)?'on':''}" data-i="${i}"><span class="ic">${c.icon}</span>${esc(c.name)}</button>`).join('')}</div>
+      <div class="row"><button class="btn ghost" data-a="rand">🎲 عشوائي</button><button class="btn big" data-a="go" ${sel.size<2?'disabled style="opacity:.4"':''}>ابدأ اللعب ▶</button></div>`);
+    on('.chip',el=>{ const i=+el.dataset.i; if(sel.has(i)) sel.delete(i); else if(sel.size<6) sel.add(i); draw(); });
+    on('[data-a=rand]',()=>{ sel.clear(); shuffle(D.quiz.map((_,i)=>i)).slice(0,6).forEach(i=>sel.add(i)); draw(); });
+    on('[data-a=go]',()=>{ if(sel.size<2) return; const b=makeBoard([...sel]); replace(()=>quizBoard(b)); });
+  };
+  draw();
+}
+function makeBoard(idx){
+  return { cats: idx.map(i=>{ const c=D.quiz[i]; const tiles=[];
+    c.levels.forEach((lv,l)=>{ shuffle(lv).slice(0,2).forEach(q=>tiles.push({pts:(l+1)*200, q:q[0], a:q[1], used:false})); });
+    return {name:c.name, icon:c.icon, tiles}; }) };
+}
+function quizBoard(b){
+  const left = b.cats.reduce((n,c)=>n+c.tiles.filter(t=>!t.used).length,0);
+  if(left===0) return quizEnd();
+  view(`<div class="board" style="grid-template-columns:repeat(${b.cats.length},1fr)">${b.cats.map((c,ci)=>`
+    <div class="col"><div class="colh"><span class="ic">${c.icon}</span>${esc(c.name)}</div>
+      ${c.tiles.map((t,ti)=>`<button class="tile ${t.used?'used':''}" data-c="${ci}" data-t="${ti}">${t.pts}</button>`).join('')}
+    </div>`).join('')}</div>`);
+  on('.tile',el=>{ const t=b.cats[+el.dataset.c].tiles[+el.dataset.t]; if(t.used) return; go(()=>quizQ(b, b.cats[+el.dataset.c], t)); });
+}
+function quizQ(b, c, t){
+  view(`<div class="qbox">
+      <div class="qmeta">${c.icon} ${esc(c.name)} — ${t.pts} نقطة</div>
+      <div class="qtext">${esc(t.q)}</div>
+      <div class="timer" id="tm"></div>
+      <div id="ar"><div class="row"><button class="btn big" data-a="show">👀 اعرض الجواب</button></div></div>
+    </div>`);
+  startTimer(t.pts===600?60:t.pts===400?45:30, document.getElementById('tm'));
+  on('[data-a=show]',()=>{
+    stopTimer();
+    document.getElementById('ar').innerHTML = `<div class="ans">✅ ${esc(t.a)}</div>
+      <div class="row"><button class="btn tA" data-w="0">🎯 ${esc(S.teams[0].name)}</button>
+      <button class="btn tB" data-w="1">🎯 ${esc(S.teams[1].name)}</button>
+      <button class="btn ghost" data-w="-1">ولا أحد</button></div>`;
+    on('[data-w]',el=>{ const w=+el.dataset.w; t.used=true; if(w>=0){ addScore(w,t.pts); good(); } window.appBack(); });
+  });
+}
+function quizEnd(){
+  const [a,bb]=S.teams; const msg = a.score===bb.score ? 'تعادل! 🤝' : `الفايز: ${esc((a.score>bb.score?a:bb).name)} 🏆`;
+  view(`<div class="big-emoji">🏆</div><h2>خلصت الأسئلة!</h2><h2 style="color:var(--gold)">${msg}</h2>
+    <div class="row"><button class="btn big" data-a="again">لعبة جديدة</button><button class="btn ghost" data-a="home">الرئيسية</button></div>`);
+  good();
+  on('[data-a=again]',()=>{ S.stack=[homeScreen]; go(quizSetup); });
+  on('[data-a=home]',home);
+}
+
+// ---------- برا السالفة ----------
+const outCfg = { n:5, cat:null };
+function outSetup(){
+  const cats = Object.keys(D.outsider);
+  const draw=()=>{
+    view(`<h2>🕵️ برا السالفة</h2>
+      <div class="sub">الكل يعرف الكلمة إلا واحد… اكشفوه بالأسئلة!</div>
+      <div class="stepper"><button class="btn" data-a="m">−</button><span>${outCfg.n} لاعبين</span><button class="btn" data-a="p">+</button></div>
+      <div class="grid g4" style="margin-top:2vmin"><button class="chip ${outCfg.cat===null?'on':''}" data-c="">🎲 عشوائي</button>
+        ${cats.map(c=>`<button class="chip ${outCfg.cat===c?'on':''}" data-c="${esc(c)}">${esc(c)}</button>`).join('')}</div>
+      <div class="row"><button class="btn big" data-a="go">ابدأ ▶</button></div>`);
+    on('[data-a=m]',()=>{ outCfg.n=Math.max(3,outCfg.n-1); draw(); });
+    on('[data-a=p]',()=>{ outCfg.n=Math.min(12,outCfg.n+1); draw(); });
+    on('[data-c]',el=>{ outCfg.cat = el.dataset.c || null; draw(); });
+    on('[data-a=go]',()=>go(outWarn));
+  };
+  draw();
+}
+function outWarn(){
+  view(`<div class="big-emoji">📵📺</div>
+    <div class="note">هذي اللعبة <b>سرّية</b>: وقّفوا عرض الشاشة على التلفزيون شوي،<br>والجوال يدور على اللاعبين واحد واحد، كل واحد يشوف كلمته لحاله.</div>
+    <div class="row"><button class="btn big" data-a="ok">تمام، يلا ▶</button></div>`);
+  on('[data-a=ok]',()=>{
+    const cat = outCfg.cat || pick(Object.keys(D.outsider));
+    const g = { cat, word: pick(D.outsider[cat]), out: Math.floor(Math.random()*outCfg.n), n: outCfg.n };
+    replace(()=>outPass(g,0));
+  });
+}
+function outPass(g,i){
+  if(i>=g.n) return replace(()=>outAsk(g));
+  view(`<div class="big-emoji">📱</div><h2>سلّم الجوال للاعب رقم ${i+1}</h2>
+    <div class="row"><button class="btn big" data-a="see">أنا اللاعب ${i+1} — وريني 👀</button></div>`, {secret:true});
+  on('[data-a=see]',()=>{
+    const isOut = i===g.out;
+    view(`<div class="sub">الفئة: ${esc(g.cat)}</div>
+      ${isOut ? `<div class="big-emoji">🙈</div><div class="word" style="color:var(--pink)">أنت برا السالفة!</div><div class="sub">حاول تعرف الكلمة من أسئلتهم وما ينكشف أمرك</div>`
+              : `<div class="sub">الكلمة هي:</div><div class="word">${esc(g.word)}</div>`}
+      <div class="row"><button class="btn big blue" data-a="next">حفظتها، أخفيها ✔</button></div>`, {secret:true});
+    on('[data-a=next]',()=>replace(()=>outPass(g,i+1)));
+  });
+}
+function outAsk(g){
+  const order = shuffle([...Array(g.n).keys()]);
+  const pairs = order.map((p,k)=>`اللاعب <b>${p+1}</b> يسأل اللاعب <b>${order[(k+1)%g.n]+1}</b>`);
+  view(`<h2>🗣️ وقت الأسئلة</h2><div class="sub">ترجعون للتلفزيون الحين. كل واحد يسأل اللي بعده سؤال عن الكلمة (بدون ما يقولها)</div>
+    <div class="list">${pairs.join('<br>')}</div>
+    <div class="row"><button class="btn big" data-a="vote">خلصنا، نصوّت 🗳️</button></div>`);
+  on('[data-a=vote]',()=>go(()=>outVote(g)));
+}
+function outVote(g){
+  view(`<h2>🗳️ مين برا السالفة؟</h2><div class="sub">اتفقوا على لاعب واحد واضغطوا رقمه</div>
+    <div class="grid g4" style="max-width:150vmin;margin:auto">${[...Array(g.n).keys()].map(p=>`<button class="chip" data-p="${p}" style="font-size:6vmin">${p+1}</button>`).join('')}</div>`);
+  on('[data-p]',el=>{ const p=+el.dataset.p; const ok = p===g.out; ok?good():bad();
+    view(`<div class="big-emoji">${ok?'🎯':'😈'}</div><h2>${ok?'صدتوه! برا السالفة هو اللاعب '+(g.out+1):'غلط! برا السالفة كان اللاعب '+(g.out+1)}</h2>
+      <div class="sub">${ok?'بس عنده فرصة أخيرة: لو عرف الكلمة يفوز هو!':'فاز اللاعب '+(g.out+1)+'. خلونا نشوف هل كان عارف الكلمة؟'}</div>
+      <div class="row"><button class="btn big" data-a="g">اللاعب ${g.out+1} يخمّن الكلمة</button></div>`);
+    on('[data-a=g]',()=>outGuess(g, ok));
+  });
+}
+function outGuess(g, caught){
+  const opts = shuffle([g.word, ...shuffle(D.outsider[g.cat].filter(w=>w!==g.word)).slice(0,7)]);
+  view(`<h2>وش كانت الكلمة يا لاعب ${g.out+1}؟</h2>
+    <div class="grid g4">${opts.map(w=>`<button class="chip" data-w="${esc(w)}" style="font-size:4.6vmin">${esc(w)}</button>`).join('')}</div>`);
+  on('[data-w]',el=>{ const right = el.dataset.w===g.word; right?good():bad();
+    const res = caught ? (right?'عرفها! فاز برا السالفة 😎':'ما عرفها! فاز الباقين 🎉') : (right?'وعرف الكلمة بعد! فوز كاسح 😎':'ما عرفها، بس فلت منكم 😅');
+    view(`<div class="big-emoji">${right?'😎':'🎉'}</div><h2>الكلمة كانت: <span style="color:var(--gold)">${esc(g.word)}</span></h2><h2>${res}</h2>
+      <div class="row"><button class="btn big" data-a="again">جولة جديدة 🔁</button><button class="btn ghost" data-a="home">الرئيسية</button></div>`);
+    on('[data-a=again]',()=>{ S.stack=[homeScreen, outSetup]; go(outWarn); });
+    on('[data-a=home]',home);
+  });
+}
+
+// ---------- تمثيل وتحديات ----------
+function actMenu(){
+  view(`<h2>🎭 تمثيل وتحديات</h2>
+    <div class="grid" style="grid-template-columns:1fr 1fr;max-width:150vmin;margin:auto">
+      <button class="gamecard c3" data-a="ch"><div class="ic">🤐</div><b>تمثيل بدون كلام</b><span>واحد يمثّل وفريقه يخمّن خلال دقيقة</span></button>
+      <button class="gamecard c1" data-a="cl"><div class="ic">💪</div><b>تحديات حركية</b><span>تحديات على أرض الواقع، كل فريق بدوره</span></button>
+    </div>`);
+  on('[data-a=ch]',()=>go(()=>turnIntro('charades')));
+  on('[data-a=cl]',()=>go(()=>chal(0)));
+}
+
+// جولة بالدور (تمثيل / ممنوع تقول)
+const TG = { charades:{turn:0, title:'🤐 تمثيل بدون كلام', sec:60, pool:()=>shuffle(D.charades)},
+             taboo:{turn:0, title:'🚫 ممنوع تقول', sec:60, pool:()=>shuffle(D.taboo)} };
+function turnIntro(kind){
+  const g=TG[kind]; const t=g.turn;
+  const how = kind==='charades'
+    ? 'واحد من الفريق يمسك الجوال ويضغط مطوّل عشان يشوف الكلمة، وبعدين يمثّلها بدون ولا كلمة.<br>فريقه <b>يعطي ظهره للتلفزيون</b> وقت ما يشوف الكلمة.'
+    : 'واحد من الفريق يشرح الكلمة لفريقه بدون ما يقول الكلمة ولا الكلمات الممنوعة.<br>فريقه <b>ما يطالع الشاشة</b>، والفريق الثاني يراقب: لو قال كلمة ممنوعة تنقص نقطة!';
+  view(`<h2>${g.title}</h2><h2>دور: <span style="color:${t?'var(--t2)':'var(--t1)'}">${esc(S.teams[t].name)}</span></h2>
+    <div class="note">${how}<br>عندكم ${g.sec} ثانية.</div>
+    <div class="row"><button class="btn big" data-a="go">ابدأ الوقت ⏱️</button></div>`, {turn:t});
+  on('[data-a=go]',()=>replace(()=>turnPlay(kind)));
+}
+function turnPlay(kind){
+  const g=TG[kind]; const t=g.turn; const pool=g.pool(); let k=0, pts=0, done=false;
+  const isTab = kind==='taboo';
+  view(`<div class="timer" id="tm"></div>
+    <div class="sub">الصح هذي الجولة: <b id="pt">0</b> (كل صح = 100 نقطة)</div>
+    <button class="hold" id="hold">✋ اضغط مطوّل عشان تشوف الكلمة</button>
+    <div class="row">
+      <button class="btn big green" data-a="ok">✔ صح</button>
+      ${isTab?'<button class="btn big red" data-a="no">✖ قال كلمة ممنوعة</button>':''}
+      <button class="btn big ghost" data-a="skip">⏭ تخطي</button>
+    </div>`, {turn:t});
+  const hold=document.getElementById('hold');
+  const card = ()=>{ const c=pool[k%pool.length]; return isTab
+      ? `<div class="word" style="margin:0">${esc(c[0])}</div><div class="forb">${c[1].map(w=>`<span>${esc(w)}</span>`).join('')}</div>`
+      : `<div class="word" style="margin:0">${esc(c)}</div>`; };
+  const hide = ()=>{ hold.innerHTML='✋ اضغط مطوّل عشان تشوف الكلمة'; };
+  const show = e=>{ e.preventDefault(); if(!done) hold.innerHTML=card(); };
+  ['touchstart','mousedown'].forEach(ev=>hold.addEventListener(ev,show));
+  ['touchend','touchcancel','mouseup','mouseleave'].forEach(ev=>hold.addEventListener(ev,hide));
+  const upd = d=>{ if(done) return; pts+=d; document.getElementById('pt').textContent=pts; k++; hide(); };
+  on('[data-a=ok]',()=>{ if(!done){good(); upd(1);} });
+  on('[data-a=no]',()=>{ if(!done){bad(); upd(-1);} });
+  on('[data-a=skip]',()=>{ if(!done){beep(400,.1); upd(0);} });
+  startTimer(g.sec, document.getElementById('tm'), ()=>{ done=true; replace(()=>turnEnd(kind, Math.max(0,pts))); });
+}
+function turnEnd(kind, pts){
+  const g=TG[kind]; const t=g.turn;
+  addScore(t, pts*100);
+  view(`<div class="big-emoji">⏰</div><h2>خلص الوقت!</h2>
+    <h2>${esc(S.teams[t].name)} جاب <span style="color:var(--gold)">${pts*100}</span> نقطة</h2>
+    <div class="row"><button class="btn big" data-a="next">دور ${esc(S.teams[1-t].name)} ▶</button><button class="btn ghost" data-a="home">الرئيسية</button></div>`);
+  g.turn = 1-t;
+  on('[data-a=next]',()=>replace(()=>turnIntro(kind)));
+  on('[data-a=home]',home);
+}
+
+// تحديات حركية
+let chalPool=[];
+function chal(t){
+  if(!chalPool.length) chalPool = shuffle(D.challenges);
+  const [txt, pts, sec] = chalPool.pop();
+  view(`<h2>💪 تحدي لـ <span style="color:${t?'var(--t2)':'var(--t1)'}">${esc(S.teams[t].name)}</span></h2>
+    <div class="qbox"><div class="qmeta">${'⭐'.repeat(pts)} — ${pts*100} نقطة${sec?` — ${sec} ثانية`:''}</div>
+      <div class="qtext">${esc(txt)}</div>
+      ${sec?`<div class="timer" id="tm">${sec}</div><div class="row"><button class="btn blue" data-a="st">⏱️ ابدأ المؤقت</button></div>`:''}
+      <div class="row"><button class="btn big green" data-a="win">✔ نجحوا</button><button class="btn big red" data-a="lose">✖ فشلوا</button></div>
+    </div>`, {turn:t});
+  on('[data-a=st]',el=>{ el.disabled=true; el.style.opacity=.4; startTimer(sec, document.getElementById('tm')); });
+  on('[data-a=win]',()=>{ good(); addScore(t,pts*100); replace(()=>chal(1-t)); });
+  on('[data-a=lose]',()=>{ bad(); replace(()=>chal(1-t)); });
+}
+
+home();
+})();
